@@ -1,0 +1,61 @@
+@import "tailwindcss";
+
+.clip-top-left {
+  clip-path: polygon(0% 0%, 100% 0%, 50% 50%);
+}
+
+.clip-top-right {
+  clip-path: polygon(100% 0%, 100% 100%, 50% 50%);
+}
+
+.clip-bottom-right {
+  clip-path: polygon(100% 100%, 0% 100%, 50% 50%);
+}
+
+.clip-bottom-left {
+  clip-path: polygon(0% 100%, 0% 0%, 50% 50%);
+}
+
+/* blink animation that alternates between a soft dim glow and a sharp bright flash.
+   Uses CSS variables --blink-rgb (e.g. "37,99,235") and --blink-hex (e.g. "#2563eb")
+   which are set inline on the component when active.
+*/
+
+@keyframes blink-dim-sharp {
+  0% {
+    border-color: rgba(var(--blink-rgb), 0.7);
+  }
+  50% {
+    border-color: var(--blink-hex, 0.7);
+  }
+  100% {
+    border-color: rgba(var(--blink-rgb), 0.7);
+  }
+}
+
+/* apply the animation */
+.base-blink {
+  animation: blink-dim-sharp 0.5s ease-in-out infinite;
+  /* small transition fallback for instant border changes when toggling */
+  transition: border-color 100ms ease;
+}
+
+/* dashed ring rotation */
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+.spin-ring {
+  animation: spin 5s linear infinite;
+}
+
+@keyframes dice-wobble {
+  0%   { transform: rotate(0deg); }
+  25%  { transform: rotate(12deg); }
+  50%  { transform: rotate(-10deg); }
+  75%  { transform: rotate(6deg); }
+  100% { transform: rotate(0deg); }
+}
+
+.animate-dice-wobble {
+  animation: dice-wobble 0.25s linear infinite;
+}
