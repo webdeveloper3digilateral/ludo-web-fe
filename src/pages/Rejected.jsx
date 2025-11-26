@@ -478,12 +478,21 @@ const Rejected = () => {
               <select
                 value={selectedType}
                 onChange={(e) => setSelectedType(e.target.value)}
-                className="rounded-full border border-slate-200 bg-white px-3 py-0.5 text-[11px] font-semibold text-slate-600 shadow-sm transition hover:border-primary hover:text-primary focus:border-primary focus:outline-none"
+                disabled={fetchingActivityTypes}
+                className="rounded-full border border-slate-200 bg-white px-3 py-0.5 text-[11px] font-semibold text-slate-600 shadow-sm transition hover:border-primary hover:text-primary focus:border-primary focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
               >
                 <option value="">All Types</option>
-                <option value="prescription">Prescription</option>
-                <option value="pob">POB</option>
-                <option value="camp">Camp</option>
+                {fetchingActivityTypes ? (
+                  <option value="" disabled>Loading types...</option>
+                ) : (
+                  activityTypes.map((type) => (
+                    <option key={type.id} value={type.typeName}>
+                      {type.typeName
+                        ? type.typeName.charAt(0).toUpperCase() + type.typeName.slice(1)
+                        : type.typeName}
+                    </option>
+                  ))
+                )}
               </select>
               <button
                 type="button"

@@ -89,6 +89,10 @@ const Leaderboard = () => {
   const [brandOptions, setBrandOptions] = useState([]);
   const [selectedBrand, setSelectedBrand] = useState("");
   const [brandsLoading, setBrandsLoading] = useState(false);
+  const [teamOptions, setTeamOptions] = useState([]);
+  const [selectedTeam, setSelectedTeam] = useState("");
+  const [zoneOptions, setZoneOptions] = useState([]);
+  const [selectedZone, setSelectedZone] = useState("");
 
   const role = user?.role?.toLowerCase?.() ?? "";
   const isFlm = role === "flm";
@@ -150,6 +154,69 @@ const Leaderboard = () => {
 
     fetchFilters();
   }, []);
+
+  // Fetch teams and zones from an initial unfiltered leaderboard call
+  useEffect(() => {
+    let cancelled = false;
+    const fetchTeamsAndZones = async () => {
+      if (!token || !isMetricSupported) {
+        setTeamOptions([]);
+        setZoneOptions([]);
+        return;
+      }
+      try {
+        const params = new URLSearchParams();
+        params.append("division", division);
+        params.append("limit", "all"); // Get all entries to extract all teams/zones
+        if (division === "team") {
+          params.append("managerLevel", managerLevel);
+        }
+        
+        const { data } = await axios.get(
+          `${BASE_URL}/api/flm/leaderboard/${activeMetricConfig?.path ?? "points"}?${params.toString()}`,
+          {
+            headers: {
+              Authorization: token ? `Bearer ${token}` : undefined,
+            },
+          }
+        );
+
+        if (!cancelled && data?.success) {
+          const entriesData = Array.isArray(data.data) ? data.data : [];
+          
+          // Extract unique teams and zones from all entries
+          const uniqueTeams = [...new Set(
+            entriesData
+              .map(entry => entry?.teamName)
+              .filter(Boolean)
+              .filter(name => name !== null && name !== undefined && String(name).trim() !== "")
+          )].sort();
+          
+          const uniqueZones = [...new Set(
+            entriesData
+              .map(entry => entry?.zone)
+              .filter(Boolean)
+              .filter(zone => zone !== null && zone !== undefined && String(zone).trim() !== "")
+          )].sort();
+          
+          setTeamOptions(uniqueTeams.map(team => ({ id: team, name: team })));
+          setZoneOptions(uniqueZones.map(zone => ({ id: zone, name: zone })));
+        }
+      } catch (error) {
+        console.error("Failed to fetch teams and zones:", error);
+        if (!cancelled) {
+          setTeamOptions([]);
+          setZoneOptions([]);
+        }
+      }
+    };
+
+    fetchTeamsAndZones();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [token, division, managerLevel, activeMetricConfig?.path, isMetricSupported]);
 
   useEffect(() => {
     let cancelled = false;
@@ -255,6 +322,14 @@ const Leaderboard = () => {
             params.append("brandName", selectedBrandObj.name);
           }
         }
+        // Add team filter
+        if (selectedTeam) {
+          params.append("teamName", selectedTeam);
+        }
+        // Add zone filter
+        if (selectedZone) {
+          params.append("zone", selectedZone);
+        }
 
         const { data } = await axios.get(
           `${BASE_URL}/api/flm/leaderboard/${activeMetricConfig?.path ?? "points"}?${params.toString()}`,
@@ -338,6 +413,8 @@ const Leaderboard = () => {
     selectedWeek,
     selectedBrand,
     brandOptions,
+    selectedTeam,
+    selectedZone,
     shouldShowFilters,
     token,
     user,
@@ -375,6 +452,19 @@ const Leaderboard = () => {
     setSelectedBrand("");
   };
 
+  const handleTeamChange = (e) => {
+    setSelectedTeam(e.target.value);
+  };
+
+  const handleZoneChange = (e) => {
+    setSelectedZone(e.target.value);
+  };
+
+  const handleClearTeamZone = () => {
+    setSelectedTeam("");
+    setSelectedZone("");
+  };
+
   return (
     <>
       <style>{SCROLLBAR_STYLES}</style>
@@ -384,12 +474,13 @@ const Leaderboard = () => {
           {shouldShowFilters && (
             <div className="rounded-2xl border border-slate-100 bg-white/70 p-1.5 shadow-inner">
               <div className="flex items-center gap-2 text-[9px] font-semibold uppercase tracking-wide text-slate-500">
-                {(selectedWeek || (activeMetric === "points" && selectedBrand)) && (
+                {(selectedWeek || (activeMetric === "points" && selectedBrand) || selectedTeam || selectedZone) && (
               <button
                 type="button"
                 onClick={() => {
                       handleClearFilter();
                       handleClearBrand();
+                      handleClearTeamZone();
                     }}
                     className="ml-auto rounded-full border border-rose-200 px-2 py-0.5 text-rose-600 hover:bg-rose-50"
                   >
@@ -483,6 +574,8 @@ const Leaderboard = () => {
                   const newDivision = tab.key === "team" ? "team" : "player";
                   setView(tab.key);
                   setDivision(newDivision);
+                  // Clear filters when switching divisions
+                  handleClearTeamZone();
                   // Always set to "points" when switching to player division
                   if (newDivision === "player") {
                     setActiveMetric("points");
@@ -564,6 +657,46 @@ const Leaderboard = () => {
               </select>
             </div>
           )}
+          
+          {/* Team and Zone Filters */}
+          {shouldShowFilters && (
+            <div className="grid grid-cols-2 gap-2">
+              <div className="rounded-lg border border-slate-200 bg-white/70 px-2 py-1">
+                <label className="block text-[9px] font-semibold uppercase tracking-wide text-slate-500 mb-0.5">
+                  Team
+                </label>
+                <select
+                  value={selectedTeam}
+                  onChange={handleTeamChange}
+                  className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-[10px] text-slate-700 shadow-sm focus:border-primary focus:outline-none"
+                >
+                  <option value="">All Teams</option>
+                  {teamOptions.map((team) => (
+                    <option key={team.id} value={team.id}>
+                      {team.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="rounded-lg border border-slate-200 bg-white/70 px-2 py-1">
+                <label className="block text-[9px] font-semibold uppercase tracking-wide text-slate-500 mb-0.5">
+                  Zone
+                </label>
+                <select
+                  value={selectedZone}
+                  onChange={handleZoneChange}
+                  className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-[10px] text-slate-700 shadow-sm focus:border-primary focus:outline-none"
+                >
+                  <option value="">All Zones</option>
+                  {zoneOptions.map((zone) => (
+                    <option key={zone.id} value={zone.id}>
+                      {zone.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          )}
         </div>
 
         <section className="space-y-2 rounded-2xl border border-slate-200 bg-white/95 px-1 py-1 shadow-sm">
@@ -604,10 +737,11 @@ const Leaderboard = () => {
               <thead className="bg-gradient-to-r from-sky-100 via-indigo-100 to-purple-100 text-slate-700 shadow-inner shadow-indigo-100">
                 <tr>
                   <th className="px-2 py-1.5 text-center font-semibold">Rank</th>
+                  <th className="px-2 py-1.5 text-center font-semibold">Team</th>
+
                   <th className="px-2 py-1.5 text-center font-semibold">
                     {division === "team" ? "Captain" : "Player"}
                   </th>
-                  <th className="px-2 py-1.5 text-center font-semibold">Team</th>
                   <th className="px-2 py-1.5 text-center whitespace-nowrap font-semibold">{formatMetricLabel}</th>
                 </tr>
               </thead>
@@ -673,17 +807,18 @@ const Leaderboard = () => {
                       >
                         <td className="px-2 py-1.5 text-center text-slate-500">#{entry?.rank ?? "—"}</td>
                         <td className="px-2 py-1.5 text-center text-slate-800">
-                          {division === "team"
-                            ? entry?.managerName ?? "—"
-                            : entry?.mrName ?? entry?.flmName ?? "—"}
-                        </td>
-                        <td className="px-2 py-1.5 text-center text-slate-800">
                           {teamName ? (
                             <TeamLogoCell teamName={sanitizedTeamName} displayName={teamName} />
                           ) : (
                             "—"
                           )}
                         </td>
+                        <td className="px-2 py-1.5 text-center text-slate-800">
+                          {division === "team"
+                            ? entry?.managerName ?? "—"
+                            : entry?.mrName ?? entry?.flmName ?? "—"}
+                        </td>
+                        
                         <td className="px-2 py-1.5 text-center text-slate-900">
                           {entry?.metricValue ?? entry?.totalPoints ?? entry?.diceRollBalance ?? entry?.totalDiceRollBalance ?? entry?.totalHomePawns ?? 0}
                         </td>

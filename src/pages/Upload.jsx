@@ -648,8 +648,19 @@ const Upload = () => {
     const missingFields = [];
     
     allFields.forEach((field) => {
-      if (field.required && !values[field.fieldName]) {
-        missingFields.push(field.fieldName);
+      if (field.required) {
+        const fieldValue = values[field.fieldName];
+        // For numeric fields, check if value is undefined, null, empty string, or 0
+        // For other fields, check if value is falsy
+        if (field.type === "number" || field.type === "integer") {
+          if (fieldValue === undefined || fieldValue === null || fieldValue === "" || Number(fieldValue) <= 0) {
+            missingFields.push(field.fieldName);
+          }
+        } else {
+          if (!fieldValue || (typeof fieldValue === 'string' && fieldValue.trim() === '')) {
+            missingFields.push(field.fieldName);
+          }
+        }
       }
     });
 
@@ -705,8 +716,20 @@ const Upload = () => {
         }
         const value = values[field.fieldName];
         if (value !== undefined && value !== null && value !== "") {
-          // Trim string values
-          const finalValue = typeof value === "string" ? value.trim() : value;
+          // For numeric fields, ensure we send a valid number
+          // For string fields, trim the value
+          let finalValue;
+          if (field.type === "number" || field.type === "integer") {
+            const numValue = Number(value);
+            // Only send if it's a valid positive number
+            if (!isNaN(numValue) && numValue > 0) {
+              finalValue = numValue;
+            } else {
+              return; // Skip invalid numeric values
+            }
+          } else {
+            finalValue = typeof value === "string" ? value.trim() : value;
+          }
           formData.append(field.fieldName, finalValue);
           addedFields.add(field.fieldName);
         }
